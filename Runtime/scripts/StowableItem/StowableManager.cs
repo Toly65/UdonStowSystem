@@ -114,7 +114,22 @@ public class StowableManager : UdonSharpBehaviour
 
     public void OnDropRelayed()
     {
+        if (pendingPhysicsRestore != null)
+        {
+            StowPoint point = pendingPhysicsRestore;
+            pendingPhysicsRestore = null;
+            point.RestorePhysicsAfterDrop();
+        }
         RelayEvent(onDropEventName);
+    }
+
+    // A stow point that took this item out while it was held keeps it kinematic and asks to be
+    // told when it is let go, so the original physics state can be restored then.
+    private StowPoint pendingPhysicsRestore;
+
+    public void RestorePhysicsOnDrop(StowPoint point)
+    {
+        pendingPhysicsRestore = point;
     }
 
     // Deprecated aliases kept so older integrations (e.g. VRCRP ActiveItem) still compile.

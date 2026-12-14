@@ -2,6 +2,16 @@
 
 All notable changes to the Udon Stow System package.
 
+## [Unreleased]
+
+## [1.2.1] - 2026-12-14
+
+### Added
+- MIT `LICENSE`.
+
+### Fixed
+- `StowPoint` sets a stowed pickup's kinematic and gravity state through its `VRCObjectSync` (when it has one) instead of writing the Rigidbody, which the sync reverts. It also no longer makes an item non-kinematic while it is held: taking an item out of a stow point on desktop left it non-kinematic in the hand, so it shook when the camera moved. The original state is restored when the item is dropped (the `StowableManager` drop event tells the stow point; nothing polls). A pickup without a `StowableManager` is restored straight away.
+
 ## [1.2.0] - 2026-10-30
 
 ### Added

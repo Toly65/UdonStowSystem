@@ -1,6 +1,7 @@
 ﻿
 using UdonSharp;
 using UnityEngine;
+using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -20,6 +21,8 @@ public class StowPoint : UdonSharpBehaviour
     private VRC_Pickup hiddenDesktopPickup;
     private VRCPlayerApi localplayer;
     private Rigidbody trackedPickupRigidbody;
+    private VRC_Pickup trackedPickup;
+    private VRCObjectSync trackedSync;
     private bool trackedPhysicsStateValid;
     private bool trackedWasKinematic;
     private bool trackedUsedGravity;
@@ -404,12 +407,56 @@ public class StowPoint : UdonSharpBehaviour
             RestoreTrackedPickupPhysicsState();
         }
 
+        trackedPickup = pickup;
         trackedPickupRigidbody = rigidbody;
-        trackedWasKinematic = rigidbody.isKinematic;
-        trackedUsedGravity = rigidbody.useGravity;
-        trackedPhysicsStateValid = true;
+        trackedSync = (VRCObjectSync)rigidbody.GetComponent(typeof(VRCObjectSync));
 
-        rigidbody.isKinematic = true;
+        // Only remember the state the first time: a re-lock (or a restore still waiting on a drop)
+        // would otherwise record our own kinematic=true as the original.
+        if (!trackedPhysicsStateValid)
+        {
+            trackedWasKinematic = rigidbody.isKinematic;
+            trackedUsedGravity = rigidbody.useGravity;
+            trackedPhysicsStateValid = true;
+        }
+
+        SetTrackedKinematic(true);
+    }
+
+    // Pickups with a VRCObjectSync only take kinematic/gravity changes through the sync; a direct
+    // Rigidbody write is reverted by it and leaves its synced state out of step.
+    private void SetTrackedKinematic(bool kinematic)
+    {
+        if (trackedPickupRigidbody.isKinematic == kinematic)
+        {
+            return;
+        }
+
+        if (trackedSync == null)
+        {
+            trackedPickupRigidbody.isKinematic = kinematic;
+        }
+        else if (Networking.IsOwner(trackedSync.gameObject))
+        {
+            trackedSync.SetKinematic(kinematic);
+        }
+    }
+
+    private void SetTrackedGravity(bool gravity)
+    {
+        if (trackedPickupRigidbody.useGravity == gravity)
+        {
+            return;
+        }
+
+        if (trackedSync == null)
+        {
+            trackedPickupRigidbody.useGravity = gravity;
+        }
+        else if (Networking.IsOwner(trackedSync.gameObject))
+        {
+            trackedSync.SetGravity(gravity);
+        }
     }
 
     private void RestoreTrackedPickupPhysicsState()
@@ -421,11 +468,38 @@ public class StowPoint : UdonSharpBehaviour
             return;
         }
 
-        trackedPickupRigidbody.isKinematic = trackedWasKinematic;
-        trackedPickupRigidbody.useGravity = trackedUsedGravity;
+        // A held, non-kinematic pickup shakes when moved, so stay kinematic until it is let go.
+        // The manager's drop event finishes the restore. A pickup without a manager has no drop
+        // event to wait for, so it is restored straight away.
+        if (trackedPickup != null && trackedPickup.IsHeld)
+        {
+            StowableManager heldManager = null;
+            if (TryGetStowableManager(trackedPickup, ref heldManager))
+            {
+                heldManager.RestorePhysicsOnDrop(this);
+                return;
+            }
+        }
 
+        SetTrackedKinematic(trackedWasKinematic);
+        SetTrackedGravity(trackedUsedGravity);
+
+        trackedPickup = null;
+        trackedSync = null;
         trackedPickupRigidbody = null;
         trackedPhysicsStateValid = false;
+    }
+
+    // Called by the StowableManager when a pickup whose restore was deferred is let go.
+    public void RestorePhysicsAfterDrop()
+    {
+        // stowed again meanwhile: it stays kinematic and gets restored on the next unstow
+        if (itemlocked || !trackedPhysicsStateValid)
+        {
+            return;
+        }
+
+        RestoreTrackedPickupPhysicsState();
     }
 
     private void RestoreHiddenDesktopPickup()

@@ -438,8 +438,8 @@ MonoBehaviour:
       Data: 29|UnityEngine.TooltipAttribute, UnityEngine.CoreModule
     - Name: tooltip
       Entry: 1
-      Data: Preview picture a StowLayoutSwitcher menu shows for this layout. Right-click
-        this component > Bake Layout Preview (Combat System) to render one.
+      Data: Preview picture a StowLayoutSwitcher menu shows for this layout. The
+        Bake Preview button below renders one (needs the Combat System package).
     - Name: 
       Entry: 8
       Data: 
@@ -518,8 +518,7 @@ MonoBehaviour:
     - Name: tooltip
       Entry: 1
       Data: Remember the player's mirror choice with VRChat Persistence and restore
-        it when they rejoin. Needs persistence enabled for the world; without it
-        the choice still works but lasts one visit.
+        it when they rejoin.
     - Name: 
       Entry: 8
       Data: 
